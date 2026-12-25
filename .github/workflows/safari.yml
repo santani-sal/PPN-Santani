@@ -24,7 +24,15 @@ jobs:
               o.set_capability("platformName","iOS")
               o.set_capability("safari:useSimulator",True)
               o.set_capability('safari:deviceUDID',os.environ['IPHONE'])
-              d=webdriver.Safari(options=o)
+              import time
+              for attempt in range(3):
+                  try:
+                      d=webdriver.Safari(options=o)
+                      break
+                  except Exception as err:
+                      print(str(err)[:200],flush=True)
+                      if attempt==2: raise
+                      time.sleep(5)
               print(d.capabilities,flush=True)
               assert d.capabilities['platformName'].lower()=='ios'
           else:
@@ -63,6 +71,13 @@ jobs:
                   assert f('tax').text=='Rp3.437,71' and f('total').text=='Rp34.689,58'
                   f('gross').click()
                   assert f('total').text=='Rp31.251,88'
+              f('reset').click()
+              d.execute_script("let e=arguments[0];e.value='13000';e.dispatchEvent(new Event('input',{bubbles:true}))",f('price'))
+              for n,amount in [(25,'325.000'),(26,'338.000'),(50,'650.000')]:
+                  f('size'+str(n)).click()
+                  print(n,f('sakPrice').text,flush=True)
+                  assert f('sakPrice').text=='Rp'+amount+',00/sak'
+                  if n==26:assert 'Rp26.000,00/pcs' in f('pieces').text
           finally: d.quit()
           PY
       - if: runner.os == 'macOS'
@@ -73,5 +88,7 @@ jobs:
           xcrun simctl spawn "$id" defaults write com.apple.mobilesafari AllowRemoteAutomation -bool YES
           xcrun simctl spawn "$id" defaults write com.apple.webinspectord AllowRemoteAutomation -bool YES
           sudo safaridriver --enable
+          xcrun simctl openurl "$id" https://santani-sal.github.io/PPN-Santani/
+          sleep 8
           echo "Safari ready"
           IPHONE="$id" env/bin/python test.py
