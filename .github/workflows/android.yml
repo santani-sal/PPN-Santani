@@ -45,6 +45,13 @@ jobs:
                   assert f('tax').text=='Rp3.437,71' and f('total').text=='Rp34.689,58'
                   f('gross').click()
                   assert f('total').text=='Rp31.251,88'
+              f('reset').click()
+              f('price').send_keys('13000')
+              for n,amount in [(25,'325.000'),(26,'338.000'),(50,'650.000')]:
+                  f('size'+str(n)).click()
+                  print(n,f('sakPrice').text,flush=True)
+                  assert f('sakPrice').text=='Rp'+amount+',00/sak'
+                  if n==26:assert 'Rp26.000,00/pcs' in f('pieces').text
           finally: d.quit()
           PY
       - if: runner.os == 'macOS'
