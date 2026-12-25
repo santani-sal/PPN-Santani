@@ -1,0 +1,104 @@
+name: Device offline test
+on:
+  push:
+    branches: [qa-mobile]
+    paths: [.github/workflows/device.yml]
+permissions:
+  contents: read
+jobs:
+  offline:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: catalog-ui
+          persist-credentials: false
+          path: PPN-Santani
+      - run: |
+          cat > index.html <<'HTML'
+          <meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}iframe{width:100%;height:99vh;border:0}</style><iframe></iframe>
+          <script>
+          const report=msg=>fetch('/log?'+encodeURIComponent(msg))
+          const delay=ms=>new Promise(r=>setTimeout(r,ms))
+          const frame=document.querySelector('iframe'),el=id=>frame.contentDocument.getElementById(id)
+          async function until(fn){for(let i=0;i<240;i++){if(fn())return;await delay(250)}throw Error(String(fn))}
+          async function openPage(url){await new Promise(done=>{frame.onload=done;frame.src=url})}
+          async function test(){
+           await report(navigator.userAgent)
+           if(!/iPhone|Android/.test(navigator.userAgent))throw Error('Wrong platform')
+           await openPage('/PPN-Santani/')
+           await until(()=>el('offline')?.dataset.ok==='yes')
+           const dt=new DataTransfer()
+           dt.items.add(new File(['Deskripsi Barang;Kuantitas;Harga satuan\nPupuk A @ 2 KG X 13 BKS;7;999999\nTest B @ 250 ML X 40 BTL;5;888888'],'stock.csv',{type:'text/csv'}))
+           el('catalogFile').files=dt.files;el('catalogFile').dispatchEvent(new Event('change'))
+           await until(()=>el('catStatus').textContent.includes('2 produk'))
+           await openPage('about:blank')
+           await report('OFFLINE')
+           await openPage('/PPN-Santani/?offline')
+           await until(()=>el('offline')?.dataset.ok==='yes')
+           if(!el('catStatus').textContent.includes('2 produk'))throw Error('Lost catalog')
+           function enter(k,v){el(k).value=v;el(k).dispatchEvent(new Event('input',{bubbles:true}))}
+           enter('search','test b');el('hits').firstElementChild.click();enter('price','2000000')
+           if(!el('packDetail').textContent.includes('Rp50.000,00'))throw Error(el('packDetail').textContent)
+           await report('OK bottle and local search')
+           el('scan').open=true
+           const canvas=document.createElement('canvas');canvas.width=1520;canvas.height=440
+           let x=canvas.getContext('2d');x.fillStyle='white';x.fillRect(0,0,1520,440);x.fillStyle='black';x.font='36px Arial'
+           ;['FAKTUR PENJUALAN','Nama Barang                       Qty    Unit     Harga           Jumlah','1 Pupuk A 2 KG X 13 BKS        78   KG   10,000.00     780,000','2 Barang B  40 BTL                  3  DUS   50,000.00     150,000','Subtotal 930,000'].forEach((line,i)=>x.fillText(line,30,65+i*74))
+           const img=new DataTransfer();img.items.add(new File([await new Promise(r=>canvas.toBlob(r))],'test.png',{type:'image/png'}))
+           el('gallery').files=img.files;el('gallery').dispatchEvent(new Event('change'))
+           await until(()=>el('items').firstElementChild||/terlalu|belum/.test(el('scanMsg').textContent))
+           await report(el('scanMsg').textContent+el('items').textContent)
+           el('items').firstElementChild.click()
+           if(!el('itemName').value.includes('@ 2 KG'))throw Error('Stock match failed')
+           el('apply').click()
+           if(el('price').value!=='10.000,00'||el('total').textContent!=='Rp865.800,00'||!el('packDetail').textContent.includes('Rp260.000,00'))throw Error('invoice math')
+           await report('PASS')
+          }
+          test().catch(e=>report('FAIL '+e))
+          </script>
+          cat > server.py <<'PY'
+          import http.server as h,urllib.parse as u,subprocess,os,time
+          class Test(h.SimpleHTTPRequestHandler):
+              def do_GET(self):
+                  if not self.path.startswith('/log?'):
+                      if self.server.offline and self.path.startswith('/PPN-Santani/'):return self.send_error(503)
+                      return super().do_GET()
+                  msg=u.unquote(self.path.partition('?')[2])
+                  print(msg,flush=True)
+                  if msg=='OFFLINE':self.server.offline=True
+                  self.send_response(204);self.end_headers()
+                  if msg=='PASS' or msg.startswith('FAIL'): self.server.result=msg
+          s=h.HTTPServer(('127.0.0.1',8765),Test);s.timeout=2;s.result='';s.offline=False
+          url='http://127.0.0.1:8765/'
+          if 'UDID' in os.environ:
+              subprocess.run(['xcrun','simctl','openurl',os.environ['UDID'],url],check=True,timeout=120)
+          else:
+              subprocess.run(['adb','reverse','tcp:8765','tcp:8765'],check=True)
+              subprocess.run(['adb','shell','am','start','-a','android.intent.action.VIEW','-d',url,'com.android.chrome'],check=True)
+          end=time.time()+260
+          while time.time()<end and not s.result:s.handle_request()
+          assert s.offline and s.result=='PASS',s.result
+          PY
+      - if: runner.os == 'macOS'
+        run: |
+          export UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys;print(next(d["udid"] for a in json.load(sys.stdin)["devices"].values() for d in a if "iPhone" in d["name"]))')
+          xcrun simctl bootstatus "$UDID" -b | tail -6
+          python3 server.py
+      - if: runner.os == 'Linux'
+        run: sudo chmod 666 /dev/kvm
+      - if: runner.os == 'Linux'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          script: |
+            adb shell am set-debug-app --persistent com.android.chrome
+            adb shell "echo 'chrome --disable-fre --no-default-browser-check' > /data/local/tmp/chrome-command-line"
+            python3 server.py
