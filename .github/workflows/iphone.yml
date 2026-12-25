@@ -36,7 +36,7 @@ jobs:
             for(const [v,q] of [['12500,75','2.5'],['12500.75','2,5'],['12.500,75','2,5'],['12,500.75','2.5']]){
               get('reset').click();expect('tax','—');get('net').click()
               enter('price',v);enter('qty',q)
-              expect('tax','Rp3.437,71');expect('total','Rp34.689,58');expect('pct','9,91%')
+              expect('tax','Rp3.437,71');expect('total','Rp34.689,58');expect('hero','Rp13.875,83')
               get('gross').click();expect('total','Rp31.251,88')
               await report('OK '+v+' x '+q)
             }
@@ -47,7 +47,9 @@ jobs:
             expect('sakPrice','Rp331.500,00/sak');expect('dusPrice','Rp162.500,00/dus')
             get('net').click();expect('total','Rp14.430,00')
             expect('dusInfo','Termasuk PPN Rp180.375,00')
-            await report('OK sak dus')
+            get('reset').click();enter('price','15000')
+            expect('hero','Rp13.513,51');get('net').click();expect('hero','Rp16.650,00')
+            await report('OK sak dus and price before/after VAT')
             await report('PASS')
           }
           check().catch(e=>report('FAIL '+e))
