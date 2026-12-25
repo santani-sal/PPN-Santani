@@ -1,5 +1,5 @@
-const VERSION='santani-ppn-v1',base=self.registration.scope;
-const list=['index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','ocr/tesseract.min.js','ocr/worker.min.js','ocr/tesseract-core-lstm.wasm.js','ocr/eng.traineddata.gz'];
+const VERSION='santani-ppn-v2',base=self.registration.scope;
+const list=['index.html','jakarta.woff2','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','ocr/tesseract.min.js','ocr/worker.min.js','ocr/tesseract-core-lstm.wasm.js','ocr/eng.traineddata.gz'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
 const cache=await caches.open(VERSION);
 await cache.addAll(list.map(f=>new Request(new URL(f,base),{cache:'reload'})));
