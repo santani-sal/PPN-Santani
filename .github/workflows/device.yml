@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: catalog-ui
+          ref: main
           persist-credentials: false
           path: PPN-Santani
       - run: |
@@ -62,6 +62,7 @@ jobs:
           }
           test().catch(e=>report('FAIL '+e))
           </script>
+          HTML
           cat > server.py <<'PY'
           import http.server as h,urllib.parse as u,subprocess,os,time
           class Test(h.SimpleHTTPRequestHandler):
