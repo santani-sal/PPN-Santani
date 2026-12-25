@@ -10,13 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: catalog-ui
-          path: web/PPN-Santani
-          persist-credentials: false
       - run: |
-          python3 -m http.server 8000 --directory web > /tmp/server.log 2>&1 &
           npm install playwright
           npx playwright install --with-deps chromium webkit
           node <<'JS'
@@ -24,15 +18,27 @@ jobs:
           (async()=>{
             for(const [engine,device] of [['chromium','Pixel 7'],['webkit','iPhone 13']]){
               const b=await pw[engine].launch(),p=await b.newPage(pw.devices[device]);
-              await p.goto('http://localhost:8000/PPN-Santani/');
+              const url='https://santani-sal.github.io/PPN-Santani/'
+              for(let attempt=0;attempt<12;attempt++){
+                await p.goto(url+'?qa='+Date.now())
+                if(await p.locator('#catalogFile').count())break
+                await p.waitForTimeout(10000)
+              }
               p.on('console',msg=>console.log(msg.text().slice(0,250)))
               p.on('pageerror',err=>console.log('error',err.message))
               await p.waitForSelector('#offline[data-ok=yes]',{timeout:95000})
               assert(await p.evaluate(()=>!!navigator.serviceWorker.controller))
               const m=await p.evaluate(()=>fetch('./manifest.webmanifest').then(x=>x.json()))
               assert.equal(m.display,'standalone')
+              if(engine==='chromium'){
+                const cd=await p.context().newCDPSession(p)
+                const {installabilityErrors}=await cd.send('Page.getInstallabilityErrors')
+                console.log('Install check',installabilityErrors)
+                assert.equal(installabilityErrors.length,0)
+              }
               await p.context().setOffline(true)
-              await p.reload()
+              await p.goto('about:blank')
+              await p.goto(url)
               await p.waitForSelector('#offline[data-ok=yes]')
               console.log('PASS offline reload',device)
               const key=async v=>p.locator('#keypad button').filter({hasText:new RegExp('^'+(v==='.'?'[.]':v)+'$')}).tap({timeout:3500})
@@ -111,7 +117,7 @@ jobs:
                 await p.locator('#items button').filter({hasText:/Pupuk A/}).first().tap({timeout:3500})
                 await p.tap('#apply')
                 assert.equal(await p.inputValue('#price'),'10.000,00')
-                assert.match(await p.innerText('#itemTitle'),/Pupuk A/);assert.equal(await p.inputValue('#qty'),'78')
+                assert.match(await p.innerText('#packDetail'),/Rp260.000,00/);assert.match(await p.innerText('#itemPack'),/26 kg/);assert.match(await p.innerText('#itemTitle'),/Pupuk A/);assert.equal(await p.inputValue('#qty'),'78')
                 assert.equal(await p.innerText('#total'),'Rp865.800,00')
                 console.log('PASS INVOICE',device)
                 await b.close()
