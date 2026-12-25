@@ -70,7 +70,11 @@ let pack=m?m[0].toUpperCase().replace(/\s*[X×]\s*/,' × ').replace(/(\d)([A-Z])
 const value=m?Number(m[1].replace(',','.')):0,count=Number(m?.[3]||1);
 let u=m?.[2].toLowerCase()||'',weight=/^kg/.test(u)?value:u.startsWith('g')?value/1000:0;
 const pc=/^(btl|botol)$/i.test(m?.[4])?'botol':/^(bks|bungkus)$/i.test(m?.[4])?'bungkus':/^(jrg|jrc|jerigen)$/i.test(m?.[4])?'jerigen':/^(pch|pouch)$/i.test(m?.[4])?'pouch':'pcs';
-if(sample)name+=' (Sample)';return {raw:original,name,pack,weight,count,pc,key:normalize(name),pk:normalize(pack.replace('×','X').replace('BOTOL','BTL').replace('BUNGKUS','BKS'))}
+if(!m){
+const extra=raw.match(/(?:\(\s*)?(\d+\s*(?:LB|LTR|BOX|MOUTH|MM)(?:\s*X\s*\d+\s*PCS)?|\d+\s*ML(?:\s*X\s*\d+){2,}|\d+\s*X\s*\d+\s*ML\s*LAYAR TENGAH)\s*\)?$/i);
+if(extra){name=raw.slice(0,extra.index).replace(/\s*@?\s*$/,'');pack=extra[1].toUpperCase().replace(/\s*X\s*(?=\d)/g,' × ')}
+}
+if(sample)name+=' (Sample)';return {raw:original,name,pack,weight,count,pc,standard:!!m,key:normalize(name),pk:normalize(pack.replace('×','X').replace('BOTOL','BTL').replace('BUNGKUS','BKS'))}
 }
 function matchName(raw){
 const p=describe(raw),exact=catalog.filter(c=>c.key===p.key&&c.pk===p.pk);
@@ -112,7 +116,7 @@ const add=(label,v)=>{
 const row=document.createElement('div'),b=document.createElement('b');row.className='row';
 b.textContent=money(v);row.append(label,b);out.append(row);lines.push(label+' '+money(v))
 };
-if(!(p>=0)||!pack)return;
+if(!(p>=0)||!pack||!product.standard)return;
 const asPiece=['pcs','botol','btl','bungkus','bks','pack'].includes(unit);
 const asCase=['dus','box','sak','zak'].includes(unit);
 let total=weight&&unit==='kg'?p*weight*count:asCase?p:asPiece?p*count:null;
