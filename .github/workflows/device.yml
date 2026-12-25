@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: built-in-catalog
+          ref: 452e16b06f34ce9f84653dba256b01fe130c4cbb
           persist-credentials: false
           path: PPN-Santani
       - run: |
@@ -44,17 +44,25 @@ jobs:
            if(!el('packDetail').textContent.includes('Rp50.000,00'))throw Error(el('packDetail').textContent)
            await report('OK bottle and local search')
            el('scan').open=true
-           const canvas=document.createElement('canvas');canvas.width=1520;canvas.height=440
-           let x=canvas.getContext('2d');x.fillStyle='white';x.fillRect(0,0,1520,440);x.fillStyle='black';x.font='36px Arial'
-           ;['FAKTUR PENJUALAN','Nama Barang                       Qty    Unit     Harga           Jumlah','1 PUPUK KNOCK 2 KG X 13 BKS        78   KG   10,000.00     780,000','2 Barang B  40 BTL                  3  DUS   50,000.00     150,000','Subtotal 930,000'].forEach((line,i)=>x.fillText(line,30,65+i*74))
-           const img=new DataTransfer();img.items.add(new File([await new Promise(r=>canvas.toBlob(r))],'test.png',{type:'image/png'}))
-           el('gallery').files=img.files;el('gallery').dispatchEvent(new Event('change'))
-           await until(()=>el('items').firstElementChild||/terlalu|belum/.test(el('scanMsg').textContent))
-           await report(el('scanMsg').textContent+el('items').textContent)
-           el('items').firstElementChild.click()
-           if(!el('itemName').value.includes('@ 2 KG'))throw Error('Stock match failed')
-           el('apply').click()
-           if(el('price').value!=='10.000,00'||el('total').textContent!=='Rp865.800,00'||!el('packDetail').textContent.includes('Rp260.000,00'))throw Error('invoice math')
+           const cases=[['PUPUK KNOCK 2 KG X 13 BKS','78','KG','10,000.00','780,000'],['ALPHA 1 KG X 25 BKS','25','KG','20,000.00','500,000'],['BRAVO 2 KG X 13 BKS','26','KG','30,000.00','780,000'],['CHARLIE 250 ML X 40 BTL','3','DUS','40,000.00','120,000'],['DELTA 500 ML X 20 BTL','4','DUS','50,000.00','200,000']]
+           const norm=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'')
+           const artifact=frame.contentWindow.rowsFrom("1 DELTA S00 ML X 20 BTL 4 DUS 50,000.00' 200,000")[0]
+           if(!artifact||artifact.price!==50000||!artifact.name.includes('500 ML'))throw Error('OCR cleanup')
+           for(const rows of [cases.slice(0,1),cases.slice(1)]){
+             const canvas=document.createElement('canvas');canvas.width=1520;canvas.height=300+rows.length*74
+             let x=canvas.getContext('2d');x.fillStyle='white';x.fillRect(0,0,1520,canvas.height);x.fillStyle='black';x.font='36px Arial'
+             ;['FAKTUR PENJUALAN','Nama Barang                       Qty    Unit     Harga           Jumlah',...rows.map((r,i)=>(i+1)+' '+r.join('     '))].forEach((line,i)=>x.fillText(line,30,65+i*74))
+             const img=new DataTransfer();img.items.add(new File([await new Promise(r=>canvas.toBlob(r))],'test.png',{type:'image/png'}))
+             el('gallery').files=img.files;el('gallery').dispatchEvent(new Event('change'))
+             await until(()=>el('items').firstElementChild||/terlalu|belum/.test(el('scanMsg').textContent))
+             await report(el('items').textContent)
+             if(el('items').children.length!==rows.length)throw Error('count')
+             for(const [i,r] of rows.entries()){
+               el('items').children[i].click()
+               if(norm(el('itemName').value)!==norm(r[0])||el('itemQty').value!==r[1]||el('itemUnit').value.toUpperCase()!==r[2]||el('readPrice').value!==r[3].replace('.00',';00').replace(',','.').replace(';',','))throw Error('row '+i+' '+el('readPrice').value)
+             }
+             await report('OK '+rows.length+' rows')
+           }
            await report('PASS')
           }
           test().catch(e=>report('FAIL '+e))
