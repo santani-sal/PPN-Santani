@@ -20,7 +20,7 @@ jobs:
               await p.goto('https://santani-sal.github.io/PPN-Santani/');
               for(const [v,q] of [['12500,75','2.5'],['12500.75','2,5'],['12.500,75','2,5'],['12,500.75','2.5']]){
                 await p.tap('#net');assert(await p.locator('header img').evaluate(i=>i.naturalWidth>0));await p.fill('#price',v);await p.fill('#qty',q);
-                assert.equal(await p.innerText('#tax'),'Rp3.437,71');assert.equal(await p.innerText('#pct'),'9,91%');
+                assert.equal(await p.innerText('#tax'),'Rp3.437,71');assert.equal(await p.innerText('#hero'),'Rp13.875,83');
                 assert.equal(await p.innerText('#total'),'Rp34.689,58');
                 assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth&&innerWidth<450));
                 await p.tap('#gross');await p.fill('#price','111000');
@@ -28,7 +28,12 @@ jobs:
                 await p.tap('#reset');assert.equal(await p.innerText('#tax'),'—');
                 console.log('PASS',device,v,q)
               }
-              await p.fill('#price','13000')
+              await p.fill('#price','15000')
+                assert.equal(await p.innerText('#hero'),'Rp13.513,51')
+                await p.tap('#net')
+                assert.equal(await p.innerText('#hero'),'Rp16.650,00')
+                await p.tap('#gross')
+                await p.fill('#price','13000')
                 assert.equal(await p.innerText('#sakPrice'),'Rp650.000,00/sak')
                 assert.equal(await p.innerText('#dusPrice'),'Rp130.000,00/dus')
                 await p.fill('#sak','25,5');await p.fill('#dus','12.5')
@@ -48,7 +53,7 @@ jobs:
                 await p.selectOption('#basis','26')
                 await p.tap('#apply')
                 assert.equal(await p.inputValue('#price'),'13000')
-                assert.equal(await p.innerText('#single'),'Rp11.711,71')
+                assert.equal(await p.innerText('#hero'),'Rp11.711,71')
                 console.log('PASS OCR',device)
                 await p.tap('#scan summary')
                 const invoice=await p.evaluate(()=>{let c=document.createElement('canvas');c.width=1520;c.height=440;let x=c.getContext('2d');x.fillStyle='white';x.fillRect(0,0,c.width,c.height);x.fillStyle='black';x.font='36px Arial';['FAKTUR PENJUALAN','Nama Barang                       Qty    Unit     Harga           Jumlah','1 Pupuk A 2 KG X 13 BKS        78   KG   10,000.00     780,000','2 Barang B  40 BTL                  3  DUS   50,000.00     150,000','Subtotal 930,000'].forEach((line,i)=>x.fillText(line,30,65+i*74));return c.toDataURL().split(',')[1]})
