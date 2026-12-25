@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 452e16b06f34ce9f84653dba256b01fe130c4cbb
+          ref: d8275f49dc851eff37f014c203559bd0fe16ef26
           persist-credentials: false
           path: PPN-Santani
       - run: |
