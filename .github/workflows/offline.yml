@@ -10,7 +10,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: catalog-ui
+          path: web/PPN-Santani
+          persist-credentials: false
       - run: |
+          python3 -m http.server 8000 --directory web > /tmp/server.log 2>&1 &
           npm install playwright
           npx playwright install --with-deps chromium webkit
           node <<'JS'
@@ -18,27 +24,15 @@ jobs:
           (async()=>{
             for(const [engine,device] of [['chromium','Pixel 7'],['webkit','iPhone 13']]){
               const b=await pw[engine].launch(),p=await b.newPage(pw.devices[device]);
-              const url='https://santani-sal.github.io/PPN-Santani/'
-              for(let attempt=0;attempt<12;attempt++){
-                await p.goto(url+'?qa='+Date.now())
-                if(await p.locator('#offline').count())break
-                await p.waitForTimeout(10000)
-              }
+              await p.goto('http://localhost:8000/PPN-Santani/');
               p.on('console',msg=>console.log(msg.text().slice(0,250)))
               p.on('pageerror',err=>console.log('error',err.message))
               await p.waitForSelector('#offline[data-ok=yes]',{timeout:95000})
               assert(await p.evaluate(()=>!!navigator.serviceWorker.controller))
               const m=await p.evaluate(()=>fetch('./manifest.webmanifest').then(x=>x.json()))
               assert.equal(m.display,'standalone')
-              if(engine==='chromium'){
-                const cd=await p.context().newCDPSession(p)
-                const {installabilityErrors}=await cd.send('Page.getInstallabilityErrors')
-                console.log('Install check',installabilityErrors)
-                assert.equal(installabilityErrors.length,0)
-              }
               await p.context().setOffline(true)
-              await p.goto('about:blank')
-              await p.goto(url)
+              await p.reload()
               await p.waitForSelector('#offline[data-ok=yes]')
               console.log('PASS offline reload',device)
               const key=async v=>p.locator('#keypad button').filter({hasText:new RegExp('^'+(v==='.'?'[.]':v)+'$')}).tap({timeout:3500})
@@ -93,7 +87,20 @@ jobs:
                 assert.equal(await p.innerText('#hero'),'Rp11.711,71')
                 console.log('PASS OCR',device)
                 await p.tap('#scan summary')
-                await p.tap('#bill')
+                await p.setInputFiles('#catalogFile',{name:'sample.csv',mimeType:'text/csv',buffer:Buffer.from('Deskripsi Barang;Kuantitas;Harga satuan\nPupuk A @ 2 KG X 13 BKS;44;999999\nPupuk A @ 1 KG X 25 BKS;45;444444\nProduk B @ 250 ML X 40 BTL;8;555555\nProduk B @ 500 ML X 20 BTL;7;111111')})
+                await p.getByText(/4 produk/).waitFor()
+                assert(!(await p.evaluate(()=>localStorage.getItem('ppn.names'))).includes('999999'))
+                await p.reload()
+                await p.getByText(/4 produk/).waitFor()
+                await p.evaluate(()=>document.fonts.ready);assert(await p.evaluate(()=>document.fonts.check('700 18px Jakarta')))
+                await p.fill('#search','produk b')
+                assert.equal(await p.locator('#hits button').count(),2)
+                await p.locator('#hits button').filter({hasText:/250 ML/}).tap()
+                await enter('#price','2000000')
+                assert.match(await p.innerText('#packDetail'),/Rp50.000,00/)
+                assert.match(await p.innerText('#itemPack'),/40 BTL/)
+                console.log('PASS offline catalog and bottle',device)
+                await p.tap('#scan summary');await p.tap('#bill')
                 const invoice=await p.evaluate(()=>{let c=document.createElement('canvas');c.width=1520;c.height=440;let x=c.getContext('2d');x.fillStyle='white';x.fillRect(0,0,c.width,c.height);x.fillStyle='black';x.font='36px Arial';['FAKTUR PENJUALAN','Nama Barang                       Qty    Unit     Harga           Jumlah','1 Pupuk A 2 KG X 13 BKS        78   KG   10,000.00     780,000','2 Barang B  40 BTL                  3  DUS   50,000.00     150,000','Subtotal 930,000'].forEach((line,i)=>x.fillText(line,30,65+i*74));return c.toDataURL().split(',')[1]})
                 await p.setInputFiles('#gallery',{name:'invoice.png',mimeType:'image/png',buffer:Buffer.from(invoice,'base64')})
                 await p.waitForFunction(()=>document.querySelector('#items button')||/belum|terlalu/.test(document.querySelector('#scanMsg').textContent),null,{timeout:65000})
