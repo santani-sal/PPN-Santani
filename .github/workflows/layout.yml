@@ -28,7 +28,14 @@ jobs:
                 await p.tap('#reset');assert.equal(await p.innerText('#tax'),'—');
                 console.log('PASS',device,v,q)
               }
-              await b.close()
+              await p.fill('#price','13000')
+                assert.equal(await p.innerText('#sakPrice'),'Rp650.000,00/sak')
+                assert.equal(await p.innerText('#dusPrice'),'Rp130.000,00/dus')
+                await p.fill('#sak','25,5');await p.fill('#dus','12.5')
+                assert.equal(await p.innerText('#sakPrice'),'Rp331.500,00/sak')
+                assert.equal(await p.innerText('#dusPrice'),'Rp162.500,00/dus')
+                assert.equal(await p.innerText('#total'),'Rp13.000,00')
+                await b.close()
             }
           })().catch(e=>{console.error(e);process.exit(1)})
           JS
