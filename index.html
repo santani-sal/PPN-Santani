@@ -183,7 +183,7 @@ return /^\d+([,.]\d{1,2})?$/.test(t)?Number(t.replace(',','.')):NaN
 function rowsFrom(text){
 const rows=[];
 for(let line of text.split('\n')){
-line=line.replace(/(\d)['’`‘](?=\s|$)/g,'$1').replace(/\b[Ss](?=\d{2}\s*(?:ML|GR|KG)\b)/gi,'5').replace(/[|[\]!]/g,' ').replace(/(\d[,.])\s+(?=\d)/g,'$1').replace(/\s+/g,' ').trim();
+line=line.replace(/(\d)['’`‘](?=\s|$)/g,'$1').replace(/([a-z])S00(?=\s*ML\s*X\s*\d)/gi,'$1 500').replace(/\b[Ss](?=\d{2}\s*(?:ML|GR|KG)\b)/gi,'5').replace(/[|[\]!]/g,' ').replace(/(\d[,.])\s+(?=\d)/g,'$1').replace(/\s+/g,' ').trim();
 let m=line.match(/^(.+)\s+(\d[\d,.]*)\s*(KG|DUS|SAK|BTL|PCS|BOX|LTR|LITER|PACK|UNIT|BUAH|ZAK|TON)\s*(?:Rp\.?\s*)?(\d[\d,.]*)(?:\s+(.*))?$/i);
 if(!m)continue;
 let [,name,q,u,v,end]=m,qty=invoiceNum(q),price=invoiceNum(v);
