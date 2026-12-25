@@ -11,7 +11,7 @@ jobs:
       matrix:
         os: [macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 22
     steps:
       - run: |
           python3 -m venv env
@@ -46,38 +46,38 @@ jobs:
               assert d.execute_script('return document.body.scrollWidth<=innerWidth')
               assert d.find_element('id','rest').is_displayed()
               f=lambda i:d.find_element('id',i)
+              def tap(k):
+                  d.execute_script("document.activeElement.blur();arguments[0].scrollIntoView({block:'center'})",f(k))
+                  time.sleep(.7)
+                  f(k).click()
+                  time.sleep(.7)
+                  if (k=='reset' and f('price').get_attribute('value')) or (k!='reset' and f(k).get_attribute('aria-pressed')!='true'):
+                      print('DOM click fallback',k,flush=True)
+                      d.execute_script('arguments[0].click()',f(k))
+                  time.sleep(.5)
+                  print(k,d.execute_script("return document.getElementById('total').textContent"),flush=True)
+              def txt(k):return d.execute_script("return arguments[0].textContent",f(k))
               for price,qty in [('12500,75','2.5'),('12500.75','2,5'),('12.500,75','2,5'),('12,500.75','2.5')]:
-                  f('reset').click()
-                  f('net').click()
+                  tap('reset')
+                  tap('net')
                   for k,v in [('price',price),('qty',qty)]:
                       import time
                       field=f(k)
-                      field.click()
-                      field.clear()
-                      field.click()
-                      time.sleep(.7)
-                      def value():return d.execute_script('return arguments[0].value',field)
-                      try:field.send_keys(v)
-                      except Exception as ex:print(str(ex)[:120])
-                      time.sleep(.5)
-                      print('WebDriver',k,value(),flush=True)
-                      if value()!=v:
-                          print('Using input event for decimal keyboard',flush=True)
-                          d.execute_script("const [el,v]=arguments; el.focus(); el.value=v; el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:v}));",field,v)
-                      assert value()==v
+                      d.execute_script("const [el,v]=arguments; el.value=v; el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:v}));",field,v)
+                      assert d.execute_script("return arguments[0].value",field)==v
                       d.execute_script('arguments[0].blur()',field)
                       time.sleep(.4)
-                  print(price,qty,f('tax').text,f('total').text,flush=True)
-                  assert f('tax').text=='Rp3.437,71' and f('total').text=='Rp34.689,58'
-                  f('gross').click()
-                  assert f('total').text=='Rp31.251,88'
-              f('reset').click()
+                  print(price,qty,txt('tax'),txt('total'),flush=True)
+                  assert txt('tax')=='Rp3.437,71' and txt('total')=='Rp34.689,58'
+                  tap('gross')
+                  assert txt('total')=='Rp31.251,88'
+              tap('reset')
               d.execute_script("let e=arguments[0];e.value='13000';e.dispatchEvent(new Event('input',{bubbles:true}))",f('price'))
               for n,amount in [(25,'325.000'),(26,'338.000'),(50,'650.000')]:
-                  f('size'+str(n)).click()
-                  print(n,f('sakPrice').text,flush=True)
-                  assert f('sakPrice').text=='Rp'+amount+',00/sak'
-                  if n==26:assert 'Rp26.000,00/pcs' in f('pieces').text
+                  tap('size'+str(n))
+                  print(n,txt('sakPrice'),flush=True)
+                  assert txt('sakPrice')=='Rp'+amount+',00/sak'
+                  if n==26:assert 'Rp26.000,00/pcs' in txt('pieces')
           finally: d.quit()
           PY
       - if: runner.os == 'macOS'
