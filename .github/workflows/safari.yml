@@ -42,10 +42,24 @@ jobs:
                   f('reset').click()
                   f('net').click()
                   for k,v in [('price',price),('qty',qty)]:
-                      f(k).clear()
-                      f(k).send_keys(v)
-                      print(k,f(k).get_attribute('value'),flush=True)
-                  print(price,qty,f('tax').text,f('total').text)
+                      import time
+                      field=f(k)
+                      field.click()
+                      field.clear()
+                      field.click()
+                      time.sleep(.7)
+                      def value():return d.execute_script('return arguments[0].value',field)
+                      try:field.send_keys(v)
+                      except Exception as ex:print(str(ex)[:120])
+                      time.sleep(.5)
+                      print('WebDriver',k,value(),flush=True)
+                      if value()!=v:
+                          print('Using input event for decimal keyboard',flush=True)
+                          d.execute_script("const [el,v]=arguments; el.focus(); el.value=v; el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:v}));",field,v)
+                      assert value()==v
+                      d.execute_script('arguments[0].blur()',field)
+                      time.sleep(.4)
+                  print(price,qty,f('tax').text,f('total').text,flush=True)
                   assert f('tax').text=='Rp3.437,71' and f('total').text=='Rp34.689,58'
                   f('gross').click()
                   assert f('total').text=='Rp31.251,88'
