@@ -34,21 +34,28 @@ jobs:
               d.implicitly_wait(10)
               assert d.find_element('id','rest').is_displayed()
               f=lambda i:d.find_element('id',i)
+              def tap(k):
+                  import time
+                  d.execute_script("document.activeElement.blur();arguments[0].scrollIntoView({block:'center'})",f(k))
+                  time.sleep(.5)
+                  f(k).click()
+                  time.sleep(.4)
+                  print(k,f('total').text,flush=True)
               for price,qty in [('12500,75','2.5'),('12500.75','2,5'),('12.500,75','2,5'),('12,500.75','2.5')]:
-                  f('reset').click()
-                  f('net').click()
+                  tap('reset')
+                  tap('net')
                   for k,v in [('price',price),('qty',qty)]:
                       f(k).clear()
                       f(k).send_keys(v)
                       print(k,f(k).get_attribute('value'),flush=True)
                   print(price,qty,f('tax').text,f('total').text)
                   assert f('tax').text=='Rp3.437,71' and f('total').text=='Rp34.689,58'
-                  f('gross').click()
+                  tap('gross')
                   assert f('total').text=='Rp31.251,88'
-              f('reset').click()
+              tap('reset')
               f('price').send_keys('13000')
               for n,amount in [(25,'325.000'),(26,'338.000'),(50,'650.000')]:
-                  f('size'+str(n)).click()
+                  tap('size'+str(n))
                   print(n,f('sakPrice').text,flush=True)
                   assert f('sakPrice').text=='Rp'+amount+',00/sak'
                   if n==26:assert 'Rp26.000,00/pcs' in f('pieces').text
