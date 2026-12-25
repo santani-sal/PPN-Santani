@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: built-in-catalog
           persist-credentials: false
           path: PPN-Santani
       - run: |
@@ -33,23 +33,20 @@ jobs:
            if(!/iPhone|Android/.test(navigator.userAgent))throw Error('Wrong platform')
            await openPage('/PPN-Santani/')
            await until(()=>el('offline')?.dataset.ok==='yes')
-           const dt=new DataTransfer()
-           dt.items.add(new File(['Deskripsi Barang;Kuantitas;Harga satuan\nPupuk A @ 2 KG X 13 BKS;7;999999\nTest B @ 250 ML X 40 BTL;5;888888'],'stock.csv',{type:'text/csv'}))
-           el('catalogFile').files=dt.files;el('catalogFile').dispatchEvent(new Event('change'))
-           await until(()=>el('catStatus').textContent.includes('2 produk'))
+           if(!el('catStatus').textContent.includes('358 produk'))throw Error('Missing built-in products')
            await openPage('about:blank')
            await report('OFFLINE')
            await openPage('/PPN-Santani/?offline')
            await until(()=>el('offline')?.dataset.ok==='yes')
-           if(!el('catStatus').textContent.includes('2 produk'))throw Error('Lost catalog')
+           if(!el('catStatus').textContent.includes('358 produk'))throw Error('Lost catalog')
            function enter(k,v){el(k).value=v;el(k).dispatchEvent(new Event('input',{bubbles:true}))}
-           enter('search','test b');el('hits').firstElementChild.click();enter('price','2000000')
+           enter('search','ascofol 250');el('hits').firstElementChild.click();enter('price','2000000')
            if(!el('packDetail').textContent.includes('Rp50.000,00'))throw Error(el('packDetail').textContent)
            await report('OK bottle and local search')
            el('scan').open=true
            const canvas=document.createElement('canvas');canvas.width=1520;canvas.height=440
            let x=canvas.getContext('2d');x.fillStyle='white';x.fillRect(0,0,1520,440);x.fillStyle='black';x.font='36px Arial'
-           ;['FAKTUR PENJUALAN','Nama Barang                       Qty    Unit     Harga           Jumlah','1 Pupuk A 2 KG X 13 BKS        78   KG   10,000.00     780,000','2 Barang B  40 BTL                  3  DUS   50,000.00     150,000','Subtotal 930,000'].forEach((line,i)=>x.fillText(line,30,65+i*74))
+           ;['FAKTUR PENJUALAN','Nama Barang                       Qty    Unit     Harga           Jumlah','1 PUPUK KNOCK 2 KG X 13 BKS        78   KG   10,000.00     780,000','2 Barang B  40 BTL                  3  DUS   50,000.00     150,000','Subtotal 930,000'].forEach((line,i)=>x.fillText(line,30,65+i*74))
            const img=new DataTransfer();img.items.add(new File([await new Promise(r=>canvas.toBlob(r))],'test.png',{type:'image/png'}))
            el('gallery').files=img.files;el('gallery').dispatchEvent(new Event('change'))
            await until(()=>el('items').firstElementChild||/terlalu|belum/.test(el('scanMsg').textContent))
