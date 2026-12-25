@@ -1,0 +1,34 @@
+name: Mobile layout
+on:
+  push:
+    branches: [qa-mobile]
+    paths: ['.github/workflows/layout.yml']
+permissions: {}
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - run: |
+          npm install playwright
+          npx playwright install --with-deps chromium webkit
+          node <<'JS'
+          const pw=require('playwright'),assert=require('node:assert/strict');
+          (async()=>{
+            for(const [engine,device] of [['chromium','Pixel 7'],['webkit','iPhone 13']]){
+              const b=await pw[engine].launch(),p=await b.newPage(pw.devices[device]);
+              await p.goto('https://santani-sal.github.io/PPN-Santani/');
+              for(const [v,q] of [['12500,75','2.5'],['12500.75','2,5'],['12.500,75','2,5'],['12,500.75','2.5']]){
+                await p.tap('#net');assert(await p.locator('header img').evaluate(i=>i.naturalWidth>0));await p.fill('#price',v);await p.fill('#qty',q);
+                assert.equal(await p.innerText('#tax'),'Rp3.437,71');assert.equal(await p.innerText('#pct'),'9,91%');
+                assert.equal(await p.innerText('#total'),'Rp34.689,58');
+                assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth&&innerWidth<450));
+                await p.tap('#gross');await p.fill('#price','111000');
+                assert.equal(await p.innerText('#tax'),'Rp27.500,00');
+                await p.tap('#reset');assert.equal(await p.innerText('#tax'),'—');
+                console.log('PASS',device,v,q)
+              }
+              await b.close()
+            }
+          })().catch(e=>{console.error(e);process.exit(1)})
+          JS
