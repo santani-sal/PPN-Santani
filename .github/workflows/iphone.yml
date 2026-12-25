@@ -40,6 +40,14 @@ jobs:
               get('gross').click();expect('total','Rp31.251,88')
               await report('OK '+v+' x '+q)
             }
+            get('reset').click();enter('price','13000')
+            expect('sakPrice','Rp650.000,00/sak');expect('dusPrice','Rp130.000,00/dus')
+            expect('total','Rp13.000,00')
+            enter('sak','25,5');enter('dus','12.5')
+            expect('sakPrice','Rp331.500,00/sak');expect('dusPrice','Rp162.500,00/dus')
+            get('net').click();expect('total','Rp14.430,00')
+            expect('dusInfo','Termasuk PPN Rp180.375,00')
+            await report('OK sak dus')
             await report('PASS')
           }
           check().catch(e=>report('FAIL '+e))
