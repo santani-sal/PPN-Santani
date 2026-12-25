@@ -21,12 +21,12 @@ jobs:
               const url='https://santani-sal.github.io/PPN-Santani/'
               for(let attempt=0;attempt<12;attempt++){
                 await p.goto(url+'?qa='+Date.now())
-                if(await p.getByText(/358 produk/).count())break
+                if(await p.evaluate(()=>typeof clearTable==='function'))break
                 await p.waitForTimeout(10000)
               }
               p.on('console',msg=>console.log(msg.text().slice(0,250)))
               p.on('pageerror',err=>console.log('error',err.message))
-              await p.waitForSelector('#offline[data-ok=yes]',{timeout:95000})
+              assert(await p.evaluate(()=>typeof clearTable==='function'));await p.waitForSelector('#offline[data-ok=yes]',{timeout:95000})
               assert(await p.evaluate(()=>!!navigator.serviceWorker.controller))
               const m=await p.evaluate(()=>fetch('./manifest.webmanifest').then(x=>x.json()))
               assert.equal(m.display,'standalone')
