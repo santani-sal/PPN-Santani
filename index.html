@@ -188,6 +188,8 @@ let m=line.match(/^(.+)\s+(\d[\d,.]*)\s*(KG|DUS|SAK|BTL|PCS|BOX|LTR|LITER|PACK|U
 if(!m)continue;
 let [,name,q,u,v,end]=m,qty=invoiceNum(q),price=invoiceNum(v);
 if(!(qty>0&&price>0)||!/\p{L}/u.test(name)||/^(?:total|subtotal|ppn|diskon|jumlah bayar|no\. faktur)\b/i.test(name)||/\b(?:kg|dus|btl|pcs)\s+[\d.,]+\s*$/i.test(end||''))continue;
+const stuck=name.match(/^(\d{1,3})(?=[A-Z]{3})/);
+if(stuck&&rows.length>0&&Number(stuck[1])===rows.length+1&&!matchName(name))name=name.slice(stuck[1].length);
 name=name.replace(/^\d+[.)]?\s+/,'').trim();if(/[x×]$/i.test(name)&&/^(?:btl|pcs)$/i.test(u))continue;
 let pack=name.match(/(\d+(?:[.,]\d+)?)\s*KG\s*[x×]\s*(\d+)/i);
 let total=invoiceNum((end||'').split(' ').pop()),diff=Number.isFinite(total)?Math.abs(total-price*qty):Infinity;
@@ -242,6 +244,33 @@ el('apply').disabled=!ok||!!(selected&&(!(invoiceNum(el('itemQty').value)>0)||!e
 el('verify').textContent=ok?'Sebelum PPN per '+((selected?el('itemUnit'):el('unit')).value.trim()||'unit')+' = '+money(el('vatMode').value==='gross'?p/1.11:p):'Pilih harga, bukan jumlah atau nomor nota. Contoh 13.000,50.';
 return ok?p:null
 }
+function clearTable(img,scale){
+const src=document.createElement('canvas'),w=src.width=img.naturalWidth,h=src.height=img.naturalHeight;
+const ctx=src.getContext('2d');ctx.drawImage(img,0,0);
+const data=ctx.getImageData(0,0,w,h).data,a=new Uint8Array(w*h);
+for(let i=0;i<a.length;i++)a[i]=data[i*4];
+for(let x=0;x<w;x++){
+let run=0;for(let y=0;y<=h;y++){
+if(y<h&&a[y*w+x]<200){run++;continue}
+if(run>Math.max(24,h*.08))for(let k=y-run;k<y;k++)a[k*w+x]=255;
+run=0}}
+for(let y=0;y<h;y++){
+let run=0;for(let x=0;x<=w;x++){
+if(x<w&&a[y*w+x]<200){run++;continue}
+if(run>Math.max(32,w*.1))a.fill(255,y*w+x-run,y*w+x);
+run=0}}
+const out=document.createElement('canvas'),W=out.width=Math.floor(w*scale),H=out.height=Math.floor(h*scale);
+const c=out.getContext('2d'),pix=c.createImageData(W,H),p=pix.data;
+for(let y=0;y<H;y++){
+const sy=Math.max(0,(y+.5)/scale-.5),j=Math.floor(sy),v=sy-j,s=j*w,t=Math.min(h-1,j+1)*w;
+for(let x=0;x<W;x++){
+const sx=Math.max(0,(x+.5)/scale-.5),i=Math.floor(sx),u=sx-i,r=Math.min(w-1,i+1);
+const g=(1-v)*((1-u)*a[s+i]+u*a[s+r])+v*((1-u)*a[t+i]+u*a[t+r]);
+let idx=(y*W+x)*4;p[idx]=p[idx+1]=p[idx+2]=g<156?0:255;p[idx+3]=255
+}}
+c.putImageData(pix,0,0);return out
+}
+
 async function scanFile(file){
 if(!file)return;
 cleanup();const token=seq;el('scan').open=true;el('edit').hidden=bill;el('basis').hidden=bill;document.querySelector('label[for="basis"]').hidden=bill;el('discard').hidden=bill;el('clearScan').hidden=!bill;
@@ -272,6 +301,11 @@ const extra=(await w.recognize(canvas)).data.text;if(token!==seq)return;
 const extraRows=rowsFrom(extra);if(extraRows.filter(r=>r.ok).length>rows.filter(r=>r.ok).length)rows=extraRows;raw+='\n'+extra;
 canvas.width=Math.round(img.naturalWidth*scale);canvas.height=Math.round(img.naturalHeight*scale);ctx.drawImage(img,0,0,canvas.width,canvas.height)
 }
+// Remove table rules before scaling small photos to keep thin separators out of numeric fields.
+let cleaned;
+if(scale>=1.5){
+cleaned=clearTable(img,scale);
+}else{
 const W=canvas.width,H=canvas.height,pix=ctx.getImageData(0,0,W,H),data=pix.data;
 for(let j=0;j<data.length;j+=4)data[j]=data[j+1]=data[j+2]=data[j]<156?0:255;
 for(let x=0;x<W;x++){
@@ -285,7 +319,9 @@ for(let x=0;x<=W;x++)if(x===W||data[4*(y*W+x)]){
 if(x-start>Math.max(100,W*.07))for(let z=start;z<x;z++){let i=4*(y*W+z);data[i]=data[i+1]=data[i+2]=255}
 start=x+1}}
 ctx.putImageData(pix,0,0);
-const second=(await w.recognize(canvas)).data.text;if(token!==seq)return;
+cleaned=canvas;
+}
+const second=(await w.recognize(cleaned)).data.text;if(token!==seq)return;
 const other=rowsFrom(second),rank=list=>list.reduce((s,r)=>s+(r.ok?10:1),0);
 if(rank(other)>rank(rows))rows=other;raw+='\n'+second
 }
