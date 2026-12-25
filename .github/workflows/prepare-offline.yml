@@ -1,0 +1,40 @@
+name: Package offline dependencies
+on:
+  push:
+    branches: [qa-mobile]
+    paths: [.github/workflows/prepare-offline.yml]
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: pwa-offline
+      - run: |
+          mkdir -p ocr
+          npm install --prefix "$RUNNER_TEMP/ocr" --ignore-scripts --no-audit --no-fund tesseract.js@5.1.1 tesseract.js-core@5.1.1 @tesseract.js-data/eng@1.0.0
+          modules="$RUNNER_TEMP/ocr/node_modules"
+          cp "$modules"/tesseract.js/dist/{tesseract.min.js,worker.min.js} ocr/
+          cp "$modules/tesseract.js-core/tesseract-core-lstm.wasm.js" ocr/
+          cp "$modules/@tesseract.js-data/eng/4.0.0/eng.traineddata.gz" ocr/
+          for pkg in tesseract.js tesseract.js-core @tesseract.js-data/eng; do
+            find "$modules/$pkg" -maxdepth 2 -iname '*license*' -type f -exec cat {} + >> ocr/NOTICE.txt
+          done
+          echo 'Tesseract.js 5.1.1, tesseract.js-core 5.1.1, Tesseract eng data 1.0.0 (Apache-2.0)' >> ocr/NOTICE.txt
+          curl -fsSL https://www.apache.org/licenses/LICENSE-2.0.txt >> ocr/NOTICE.txt
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
+          import re,base64,io
+          from PIL import Image
+          data=re.search('data:image/webp;base64,([^"]+)',open('index.html').read())[1]
+          logo=Image.open(io.BytesIO(base64.b64decode(data))).convert('RGB')
+          for s in (180,192,512):logo.resize((s,s),Image.Resampling.LANCZOS).save(f'icon-{s}.png')
+          PY
+          du -h ocr/*
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ocr icon-*.png
+          git commit -m 'Bundle offline OCR runtime, English model, licenses and Santani app icons'
+          git push origin HEAD:pwa-offline
